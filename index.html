@@ -1101,18 +1101,25 @@ function renderRoutines(){
       <div class="rt-rate"><div class="rt-pct">${pace.pct===null?'-':pace.pct+'%'}</div><div class="bar"><i style="width:${pace.pct||0}%"></i></div></div>
     </div>`;
   }
-  if(!state.routines.length){ el.innerHTML=novelRow+'<div class="empty">아직 루틴이 없어요.<br>＋ 버튼으로 첫 루틴을 만들어보세요!</div>'; return; }
+  const activeRoutines=state.routines.filter(r=>routineActiveIn(r,view.y,view.m));
+  if(!activeRoutines.length){
+    const msg=state.routines.length
+      ? '이 달에 진행하는 루틴이 없어요'
+      : '아직 루틴이 없어요.<br>＋ 버튼으로 첫 루틴을 만들어보세요!';
+    el.innerHTML=novelRow+'<div class="empty">'+msg+'</div>'; return;
+  }
   const byGroup={}, noGroup=[];
-  state.routines.forEach(r=>{ r.groupId&&state.groups.find(g=>g.id===r.groupId) ? (byGroup[r.groupId]=byGroup[r.groupId]||[]).push(r) : noGroup.push(r); });
+  activeRoutines.forEach(r=>{ r.groupId&&state.groups.find(g=>g.id===r.groupId) ? (byGroup[r.groupId]=byGroup[r.groupId]||[]).push(r) : noGroup.push(r); });
   let html=novelRow;
   const row=r=>{
     const rt=rateFor(r,view.y,view.m), done=!!r.checks[tds];
     const isCur = view.y===new Date().getFullYear()&&view.m===new Date().getMonth();
+    const activeToday = r.startDate<=tds && (r.endDate||'9999-12-31')>=tds;
     return `<div class="rt-row" onclick="openRoutineDetail('${r.id}')">
       <div class="rt-icon">${r.icon}</div>
       <div class="rt-info"><div class="rt-name">${esc(r.name)}</div><div class="rt-goal">${goalText(r)} · ${rt.done}/${rt.expected}회</div></div>
       <div class="rt-rate"><div class="rt-pct">${rt.pct===null?'-':rt.pct+'%'}</div><div class="bar"><i style="width:${rt.pct||0}%"></i></div></div>
-      ${isCur?`<button class="chk-today ${done?'done':''}" onclick="event.stopPropagation();toggleCheck('${r.id}','${tds}');renderRoutines()">✓</button>`:''}
+      ${isCur&&activeToday?`<button class="chk-today ${done?'done':''}" onclick="event.stopPropagation();toggleCheck('${r.id}','${tds}');renderRoutines()">✓</button>`:''}
     </div>`;
   };
   state.groups.forEach(g=>{
