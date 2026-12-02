@@ -268,6 +268,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);bor
 .report-rt .stat-card .v{color:var(--accent)}
 .report-nv .hbar-row .fill,.report-nv .vbar .bar{background:var(--novel)}
 .report-nv .stat-card .v{color:var(--novel)}
+
+.daily-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.daily-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-bottom:18px}.daily-grid small{color:var(--sub);font-size:12px}.daily-grid button{min-height:42px;border-radius:10px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.daily-grid button.selected{background:var(--accent);color:var(--ondark);font-weight:700}.daily-grid button.today:not(.selected){outline:1px solid var(--accent)}.daily-grid button.other{opacity:.45}.daily-grid i{width:4px;height:4px;border-radius:50%}.daily-grid i.has{background:var(--routine)}.daily-grid .selected i.has{background:var(--ondark)}.daily-card{padding:16px}.daily-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.daily-heading strong{color:var(--routine)}.daily-heading small{color:var(--sub)}.daily-row{display:flex;width:100%;align-items:center;gap:12px;text-align:left;min-height:56px;padding:10px 0;border-bottom:1px solid var(--line)}.daily-row:last-child{border-bottom:0}.daily-row:disabled{opacity:.5;cursor:default}.daily-icon{font-size:22px;width:34px;text-align:center;flex-shrink:0}.daily-info{flex:1;min-width:0;overflow-wrap:anywhere}.daily-info b{font-size:15px;font-weight:600}.daily-info small{display:block;color:var(--sub);font-size:12px;margin-top:4px}.daily-row.done b{color:var(--sub);text-decoration:line-through}.daily-row .rt-check{width:32px;height:32px}.vbar-wrap{height:120px}.vbar .bar{min-height:0;flex-shrink:1}.vbar .cnt,.vbar>span{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -275,9 +277,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);bor
 <!-- ===== 캘린더 탭 ===== -->
 <div id="page-cal">
   <div class="hdr">
-    <div class="hdr-row"><h1>Home</h1></div>
+    <div class="hdr-row"><h1>Daily</h1></div>
   </div>
-  <div class="pagehead">
+  <div class="pagehead"><div class="vs-row"><div class="seg" id="daily-seg"></div></div></div>
+  <div class="page" id="daily-body"></div>
+  <div class="pagehead hidden">
     <div class="vs-row">
       <div class="seg" id="cal-viewseg">
         <button data-v="week" onclick="setCalView('week')">Weekly</button>
@@ -293,8 +297,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);bor
       <button class="today-btn" onclick="goToday()">오늘</button>
     </div>
   </div>
-  <div class="filterbar" id="filterbar"></div>
-  <div class="cal-wrap" id="cal-wrap">
+  <div class="filterbar hidden" id="filterbar"></div>
+  <div class="cal-wrap hidden" id="cal-wrap">
     <div class="week-grid hidden" id="week-view"></div>
     <div class="cal-week" id="cal-weekhd"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span><span class="sun">일</span></div>
     <div class="cal-grid" id="cal-grid"></div>
@@ -417,11 +421,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);bor
 <button class="fab" id="fab" onclick="openAddPicker()">＋</button>
 
 <div class="tabbar">
-  <button class="tab on" data-tab="cal" onclick="switchTab('cal')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.7V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.7"/></svg>Home</button>
-  <button class="tab" data-tab="routine" onclick="switchTab('routine')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 15.5 9.5"/></svg>Routine</button>
-  <button class="tab" data-tab="novel" onclick="switchTab('novel')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Novel</button>
-  <button class="tab" data-tab="review" onclick="switchTab('review')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 14.9 9 21.5 9.8 16.7 14.3 17.9 20.9 12 17.7 6.1 20.9 7.3 14.3 2.5 9.8 9.1 9"/></svg>Log</button>
-  <button class="tab" data-tab="settings" onclick="switchTab('settings')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7.5" x2="20" y2="7.5"/><circle cx="9.5" cy="7.5" r="2.6" fill="var(--bg)"/><line x1="4" y1="16.5" x2="20" y2="16.5"/><circle cx="14.5" cy="16.5" r="2.6" fill="var(--bg)"/></svg>Settings</button>
+<button class="tab on" data-tab="cal" onclick="switchTab('cal')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.7V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.7"/></svg>Daily</button>
+<button class="tab" data-tab="review" onclick="switchTab('review')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 14.9 9 21.5 9.8 16.7 14.3 17.9 20.9 12 17.7 6.1 20.9 7.3 14.3 2.5 9.8 9.1 9"/></svg>Log</button>
+<button class="tab" data-tab="novel" onclick="switchTab('novel')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Novel</button>
+<button class="tab" data-tab="settings" onclick="switchTab('settings')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7.5" x2="20" y2="7.5"/><circle cx="9.5" cy="7.5" r="2.6" fill="var(--bg)"/><line x1="4" y1="16.5" x2="20" y2="16.5"/><circle cx="14.5" cy="16.5" r="2.6" fill="var(--bg)"/></svg>Settings</button>
 </div>
 
 <div id="modal-root"></div>
@@ -506,7 +509,7 @@ let view = { y:new Date().getFullYear(), m:new Date().getMonth() };
 let currentTab='cal', detailRoutineId=null, rvCatFilter=null;
 
 function moveMonth(n){ view.m+=n; if(view.m<0){view.m=11;view.y--;} if(view.m>11){view.m=0;view.y++;} render(); if(typeof fetchGcalMonth==='function') fetchGcalMonth(); }
-function goToday(){ const t=new Date(); view={y:t.getFullYear(),m:t.getMonth()}; weekAnchor=todayStr(); render(); if(typeof fetchGcalMonth==='function') fetchGcalMonth(); }
+function goToday(){ dailyDate=todayStr(); const t=new Date(); view={y:t.getFullYear(),m:t.getMonth()}; weekAnchor=todayStr(); render(); if(typeof fetchGcalMonth==='function') fetchGcalMonth(); }
 
 /* ===== 주간뷰 네비게이션 ===== */
 let weekAnchor = fmt(new Date()); // 표시 중인 주에 속한 날짜
@@ -537,12 +540,13 @@ function miniMoveMonth(n){
 }
 
 /* ================= 탭 ================= */
-function resetViewToToday(){
+function resetViewToToday(){ dailyDate=todayStr();
   const t=new Date();
   view={y:t.getFullYear(),m:t.getMonth()};
   weekAnchor=fmt(t);
 }
 function switchTab(t, fromPop){
+  if(t==='routine'){t='cal';dailyMode='routine';} else if(t==='cal' && currentTab!=='cal') dailyMode='today';
   const leaving = t!==currentTab;
   if(!fromPop && leaving) pushHist('tab');
   if(leaving && ['cal','routine','novel','review'].includes(t)) resetViewToToday();
@@ -551,7 +555,7 @@ function switchTab(t, fromPop){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   ['cal','routine','novel','review','settings'].forEach(p=>document.getElementById('page-'+p).classList.toggle('hidden',p!==t));
   document.getElementById('page-routine-detail').classList.add('hidden');
-  document.getElementById('fab').classList.toggle('hidden', t==='settings');
+  document.getElementById('fab').classList.toggle('hidden', t==='settings'||(t==='cal'&&dailyMode==='report'));
   render();
 }
 
@@ -678,7 +682,8 @@ function dayItems(ds){
   }
   return out;
 }
-function renderCalView(){
+function renderCalView(){ renderDaily(); return;
+
   const wk = state.ui.calView!=='month';
   const tg=document.getElementById('cal-viewseg');
   if(tg) tg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===(wk?'week':'month')));
@@ -887,6 +892,7 @@ function starStr(n){ let s='★'.repeat(Math.floor(n)); if(n%1) s+='☆'; return
 let unifiedAdd=false, unifiedDate=null;
 function openAddPicker(){
   unifiedDate=null;
+  if(currentTab==='cal'){ if(dailyMode==='routine') openRoutineModal(); else openDailyAdd(); return; }
   if(currentTab==='novel'){ openLogModal(); return; }
   openAddModal(currentTab==='routine'?'routine':currentTab==='review'?'review':'sched');
 }
@@ -1006,7 +1012,7 @@ const EMOJIS=['🌱','💧','🏃','💪','🧘','📚','✍️','🇯🇵','�
 function goalText(r){ return recurText(r.recur); }
 function toggleCheck(rid,ds){
   const r=state.routines.find(x=>x.id===rid);
-  if(ds>todayStr()) return;
+  if(!r||ds>todayStr()||ds<r.startDate||ds>(r.endDate||'9999-12-31')) return;
   r.checks[ds] ? delete r.checks[ds] : r.checks[ds]=true;
   save();
 }
@@ -1059,7 +1065,7 @@ function renderRoutineReport(el){
     </div>`;
   }).join('');
   let novelRow='';
-  if(goalFor(y,m).perWeek>0){
+  if(goalFor(y,m).perWeek>0&&(state.works.length||state.worklogs.length)){
     const pace=novelPace(y,m), pct=pace.pct??0;
     novelRow=`<div class="hbar-row" onclick="switchTab('novel')" style="cursor:pointer">
       <span class="lbl">📖 웹소설 작업</span>
@@ -1141,11 +1147,12 @@ function openRoutineDetail(id){
   if(sheetHist){ sheetHist=false; detailHist=true; } // 시트의 이력 항목을 상세 화면이 이어받음
   else if(!detailHist){ detailHist=true; pushHist('detail'); }
   detailRoutineId=id;
+  document.getElementById('fab').classList.add('hidden');
   ['cal','routine','novel','review','settings'].forEach(p=>document.getElementById('page-'+p).classList.add('hidden'));
   document.getElementById('page-routine-detail').classList.remove('hidden');
   renderRoutineDetail();
 }
-function closeRoutineDetail(){ detailHist=false; detailRoutineId=null; switchTab('routine', true); }
+function closeRoutineDetail(){ detailHist=false; detailRoutineId=null; dailyMode='routine'; switchTab('cal', true); }
 function renderRoutineDetail(){
   const r=state.routines.find(x=>x.id===detailRoutineId);
   if(!r){ closeRoutineDetail(); return; }
@@ -1271,6 +1278,7 @@ function saveGroup(){
 function saveRoutine(){
   const d=rtDraft;
   if(!d.name.trim()) return alert('이름을 입력해주세요');
+  if(!d.startDate||d.endDate<d.startDate) return alert('시작일과 종료일을 확인해주세요');
   if(d.recur.freq==='weekly'&&!d.recur.days.length) return alert('목표 요일을 선택해주세요');
   if(d.recur.freq==='monthly'&&!(d.recur.mdays||[]).length) return alert('목표일을 선택해주세요');
   if(d.id){ const i=state.routines.findIndex(x=>x.id===d.id); state.routines[i]=d; }
@@ -1949,7 +1957,7 @@ function novelMonthStats(y,m){
   return {total, byWork, workDays:days.size};
 }
 /* 월별 작업 목표. 해당 월 설정이 없으면 가장 최근 이전 달 설정을 따르고, 그것도 없으면 기존 공통값 */
-function goalFor(y,m){
+function rawGoalFor(y,m){
   const key=y+'-'+String(m+1).padStart(2,'0');
   const g=state.novelGoals||{};
   if(g[key]) return g[key];
@@ -1957,6 +1965,7 @@ function goalFor(y,m){
   if(keys.length) return g[keys[keys.length-1]];
   return state.novelGoal||{perWeek:0,monthlyChars:0};
 }
+function goalFor(y,m){ const g=rawGoalFor(y,m); return g.active===false?{...g,perWeek:0,monthlyChars:0}:g; }
 function novelPace(y,m){
   const vr={recur:{freq:'flex',perWeek:goalFor(y,m).perWeek},startDate:'2000-01-01',checks:novelChecks()};
   return rateFor(vr,y,m);
@@ -2310,7 +2319,7 @@ function addProof(wid){
   if(!state.schedTags.includes('웹소설')){ state.schedTags.push('웹소설'); }
   closeSheet();
   schedDraft={id:null,title:w.title+' 교정',type:'todo',done:false,date:todayStr(),endDate:'',time:'',days:[],memo:'',tag:'웹소설',workId:wid};
-  unifiedAdd=false; renderScheduleModal();
+  schedDraft.recur={freq:'weekly',interval:1,days:[]}; unifiedAdd=false; renderScheduleModal();
 }
 /* ----- 작업 기록 ----- */
 let logDraft=null;
@@ -2355,6 +2364,7 @@ function renderLogModal(){
 }
 function saveLog(){
   const d=logDraft, kind=d.kind||'write';
+  if(!d.date||!d.workId) return alert('날짜와 작품을 선택해주세요');
   let chars=parseInt(d.chars,10); if(isNaN(chars)||chars<0) chars=0;
   if(kind==='write'&&chars<=0) return alert('집필 기록은 글자수를 입력해주세요');
   if(d.date>todayStr()) return alert('미래 날짜는 기록할 수 없어요');
@@ -2469,10 +2479,10 @@ function importWorklogCsv(input){
 let goalDraft=null;
 function openGoalModal(){
   const key=view.y+'-'+String(view.m+1).padStart(2,'0');
-  goalDraft=Object.assign({}, goalFor(view.y,view.m));
+  goalDraft=Object.assign({active:true}, rawGoalFor(view.y,view.m));
   openSheet(`${view.y}년 ${view.m+1}월 작업 목표`, `
     <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:12px">이 달의 목표를 설정해요. 다음 설정 전까지는 이후 달에도 같은 값이 적용돼요.</div>
-    <div class="frow"><label>주간 작업 목표 (주 N회)</label><input type="number" min="0" max="7" value="${goalDraft.perWeek}" onchange="goalDraft.perWeek=Math.max(0,Math.min(7,+this.value||0))"></div>
+    <div class="frow"><label style="display:flex;align-items:center;gap:10px"><input type="checkbox" style="width:20px" ${goalDraft.active!==false?'checked':''} onchange="goalDraft.active=this.checked">작업 목표 활성화 (해제하면 Daily 목표 숨김)</label></div><div class="frow"><label>주간 작업 목표 (주 N회)</label><input type="number" min="0" max="7" value="${goalDraft.perWeek}" onchange="goalDraft.perWeek=Math.max(0,Math.min(7,+this.value||0))"></div>
     <div class="frow"><label>월 글자수 목표 (전체 작품 합산, 0=미설정)</label><input type="number" min="0" step="1000" value="${goalDraft.monthlyChars}" onchange="goalDraft.monthlyChars=Math.max(0,+this.value||0)"></div>
     <button class="btn" onclick="state.novelGoals['${key}']=Object.assign({},goalDraft);save();closeSheet();render()">저장</button>
   `);
@@ -2945,7 +2955,7 @@ if(typeof window!=='undefined'){
   window.addEventListener('popstate',()=>{
     const root=document.getElementById('modal-root');
     if(root&&root.innerHTML){ sheetHist=false; root.innerHTML=''; render(); return; }
-    if(detailRoutineId){ detailHist=false; detailRoutineId=null; switchTab('routine', true); return; }
+    if(detailRoutineId){ closeRoutineDetail(); return; }
     if(currentTab!=='cal'){ switchTab('cal', true); return; }
   });
 }
@@ -2955,7 +2965,7 @@ if(typeof window!=='undefined'){
   window.addEventListener('DOMContentLoaded',()=>{
     try{
       const t=sessionStorage.getItem('psm_tab');
-      if(t&&t!==currentTab&&['cal','routine','novel','review','settings'].includes(t)) switchTab(t, true);
+      /* Daily is the default entry on reload. */
     }catch(e){}
   });
 }
@@ -2994,6 +3004,47 @@ function render(){
 
 /* ===== PWA: 서비스워커 ===== */
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }
+
+/* Daily: date navigation and execution */
+let dailyMode='today', dailyDate=todayStr(), dailyExpanded=false, dailyMonthOffset=0, dailyRoutineFilter='active';
+function dailySelect(ds){ dailyDate=ds; dailyExpanded=false; dailyMonthOffset=0; const d=parse(ds);view={y:d.getFullYear(),m:d.getMonth()};renderDaily();fetchGcalMonth(); }
+function dailyShift(n){dailySelect(addDays(dailyDate,n));}
+function dailySetMode(m){dailyMode=m;if(m==='today'){const d=parse(dailyDate);view={y:d.getFullYear(),m:d.getMonth()};fetchGcalMonth();}renderDaily();}
+function dailyToggle(id){toggleCheck(id,dailyDate);renderDaily();}
+function dailyTodo(id){toggleTodo(id);}
+function openDailyAdd(){openSheet('새로 만들기', `<button class="btn ghost" onclick="openReviewModal(null,{date:dailyDate})">감상 기록</button><button class="btn ghost" ${dailyDate>todayStr()?'disabled':''} onclick="openLogModal(null,dailyDate)">웹소설 작업 기록</button><button class="btn ghost" onclick="openScheduleModal(null,dailyDate)">할 일 추가</button><button class="btn ghost" onclick="openRoutineModal()">새 루틴 만들기</button><button class="btn ghost" onclick="openDailyMakeup()">루틴 보충 기록</button>`);}
+function openDailyMakeup(){const rs=state.routines.filter(r=>r.startDate<=dailyDate&&dailyDate<=(r.endDate||'9999-12-31')&&!r.checks[dailyDate]);openSheet('루틴 보충 기록',dailyDate>todayStr()?'<div class="empty">미래 날짜는 체크할 수 없어요</div>':rs.map(r=>`<button class="btn ghost" onclick="toggleCheck('${r.id}',dailyDate);closeSheet()">${esc(r.icon)} ${esc(r.name)}</button>`).join('')||'<div class="empty">추가할 루틴이 없어요</div>');}
+function dailyRow(r,sub=''){const done=!!r.checks[dailyDate],future=dailyDate>todayStr();return `<button class="daily-row ${done?'done':''}" ${future?'disabled':''} onclick="dailyToggle('${r.id}')"><span class="daily-icon">${esc(r.icon)}</span><span class="daily-info"><b>${esc(r.name)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="rt-check ${done?'done':''}">✓</span></button>`;}
+function renderDaily(){
+ const el=document.getElementById('daily-body'); if(!el)return;
+ document.getElementById('daily-seg').innerHTML=['today','routine','report'].map((m,i)=>`<button class="${dailyMode===m?'on':''}" onclick="dailySetMode('${m}')">${['Today','Routine','Report'][i]}</button>`).join('');
+ document.getElementById('fab').classList.toggle('hidden',dailyMode==='report');
+ if(dailyMode==='report'){el.innerHTML=`<div class="daily-nav"><button class="icon-btn" onclick="moveMonth(-1)">‹</button><b>${monthLabel(view.y,view.m)}</b><button class="icon-btn" onclick="moveMonth(1)">›</button><button class="today-btn" onclick="goToday()">이번달</button></div><div id="daily-report"></div>`;renderRoutineReport(document.getElementById('daily-report'));return;}
+ if(dailyMode==='routine'){
+ const t=todayStr(), rs=state.routines.filter(r=>dailyRoutineFilter==='ended'?(r.endDate||'9999-12-31')<t:dailyRoutineFilter==='future'?r.startDate>t:r.startDate<=t&&(r.endDate||'9999-12-31')>=t);
+ const groupIds=[...state.groups.map(g=>g.id),''];
+ el.innerHTML=`<div class="daily-nav"><b>나의 루틴</b><button class="mini-act" onclick="openRoutineModal()">＋ 새 루틴</button></div><div class="cat-chips">${['active','future','ended'].map((v,i)=>`<button class="cchip ${dailyRoutineFilter===v?'on':''}" onclick="dailyRoutineFilter='${v}';renderDaily()">${['진행 중','예정','종료'][i]}</button>`).join('')}</div>`+groupIds.map(id=>{const g=state.groups.find(x=>x.id===id), list=rs.filter(r=>g?r.groupId===id:!state.groups.some(x=>x.id===r.groupId));return list.length?`<div class="grp-hd">${g?esc(g.icon)+' '+esc(g.name):'기타'}</div>`+list.map(r=>`<div class="rt-row" onclick="openRoutineDetail('${r.id}')"><div class="rt-icon">${esc(r.icon)}</div><div class="rt-info"><div class="rt-name">${esc(r.name)}</div><div class="rt-goal">${esc(goalText(r))}</div></div><span>›</span></div>`).join(''):'';}).join('')+(!rs.length?'<div class="empty">해당 루틴이 없어요</div>':'');return;}
+ const d=parse(dailyDate), t=todayStr(), mon=weekMonday(dailyDate), sun=addDays(mon,6), future=dailyDate>t;
+ const md=new Date(d.getFullYear(),d.getMonth()+dailyMonthOffset,1), first=fmt(md), start=dailyExpanded?weekMonday(first):mon, n=dailyExpanded?Math.ceil((monIdx(md)+new Date(md.getFullYear(),md.getMonth()+1,0).getDate())/7)*7:7;
+ let html=`<div class="daily-nav"><button class="mini-act" onclick="dailyExpanded=!dailyExpanded;dailyMonthOffset=0;renderDaily()">${monthLabel(dailyExpanded?md.getFullYear():d.getFullYear(),dailyExpanded?md.getMonth():d.getMonth())} ${dailyExpanded?'⌃':'⌄'}</button><button class="today-btn" onclick="dailySelect(todayStr())">오늘</button></div><div class="daily-nav"><button class="icon-btn" onclick="${dailyExpanded?'dailyMonthOffset--;renderDaily()':'dailyShift(-7)'}">‹</button><span style="color:var(--sub);font-size:12px">${dailyExpanded?'날짜 선택':mon.slice(5)+' ~ '+sun.slice(5)}</span><button class="icon-btn" onclick="${dailyExpanded?'dailyMonthOffset++;renderDaily()':'dailyShift(7)'}">›</button></div><div class="daily-grid">${DAY_LABEL.map(x=>`<small>${x}</small>`).join('')}${Array.from({length:n},(_,i)=>{const ds=addDays(start,i),dt=parse(ds),has=state.routines.some(r=>r.checks[ds])||state.reviews.some(r=>r.date===ds&&!catHidden(r.category))||state.worklogs.some(l=>l.date===ds);return `<button class="${ds===dailyDate?'selected':''} ${ds===t?'today':''} ${dailyExpanded&&dt.getMonth()!==md.getMonth()?'other':''}" onclick="dailySelect('${ds}')">${dt.getDate()}<i class="${has?'has':''}"></i></button>`;}).join('')}</div><div class="daily-nav"><button class="icon-btn" onclick="dailyShift(-1)">‹</button><b>${d.getMonth()+1}월 ${d.getDate()}일 (${DAY_LABEL[monIdx(d)]})</b><button class="icon-btn" onclick="dailyShift(1)">›</button></div>`;
+ const active=state.routines.filter(r=>r.startDate<=dailyDate&&dailyDate<=(r.endDate||'9999-12-31'));
+ const fixed=active.filter(r=>r.recur.freq!=='flex'&&(routineGoalOn(r,dailyDate)||r.checks[dailyDate]));const goals=fixed.filter(r=>routineGoalOn(r,dailyDate)),done=goals.filter(r=>r.checks[dailyDate]).length;
+ if(fixed.length)html+=`<div class="card daily-card"><div class="daily-heading"><b>일일 루틴</b><strong>${done}/${goals.length}</strong></div>${goals.length?`<div class="bar"><i style="width:${done/goals.length*100}%;background:var(--routine)"></i></div>`:''}${fixed.map(r=>dailyRow(r,routineGoalOn(r,dailyDate)?'':'보충 기록')).join('')}</div>`;
+ const flex=active.filter(r=>r.recur.freq==='flex'); const goal=goalFor(d.getFullYear(),d.getMonth()); const novel=goal.perWeek>0&&(state.works.length||state.worklogs.length);
+ if(flex.length||novel){html+='<div class="card daily-card"><div class="daily-heading"><b>주간 목표</b><small>'+mon.slice(5)+' ~ '+sun.slice(5)+'</small></div>';flex.forEach(r=>{const c=Object.keys(r.checks).filter(x=>x>=mon&&x<=sun&&r.checks[x]&&x>=r.startDate&&x<=(r.endDate||'9999-12-31')).length;html+=dailyRow(r,c+'/'+r.recur.perWeek+'회');});if(novel){const c=new Set(state.worklogs.filter(l=>l.date>=mon&&l.date<=sun).map(l=>l.date)).size;html+=`<div class="daily-row"><span class="daily-icon" style="color:var(--novel)">✍</span><span class="daily-info"><b>웹소설 작업</b><small>${c}/${goal.perWeek}회 · 이번 달 ${nf(novelMonthStats(d.getFullYear(),d.getMonth()).total)}자</small></span><button class="mini-act" ${future?'disabled':''} onclick="openLogModal(null,dailyDate)">＋ 기록</button></div>`;}html+='</div>';}
+ const it=dayItems(dailyDate); const overdue=dailyDate===t&&state.filters.todo&&!state.filters.exSchedTypes.includes('todo')?state.schedules.filter(s=>s.type==='todo'&&!s.done&&s.date<t&&!state.filters.exSchedTags.includes(s.tag)):[];
+ let acts='';const line=(title,sub,action='',color='var(--sched)')=>`<div class="ds-item" ${action?'onclick="'+action+'"':''}><span class="ds-badge" style="background:${color}"></span><div class="ds-main"><div class="ds-title">${esc(title)}</div><div class="ds-sub">${esc(sub)}</div></div></div>`;
+ if(state.filters.sched){if(state.filters.krHol!==false&&HOL_KR[dailyDate])acts+=line(HOL_KR[dailyDate],'한국 공휴일');if(state.filters.jpHol&&HOL_JP[dailyDate])acts+=line(HOL_JP[dailyDate],'일본 공휴일');}
+ it.gcal.forEach(g=>acts+=line(g.title,(g.time?g.time+' · ':'')+'Google Calendar'));
+ [...it.scheds,...overdue].forEach(s=>{acts+=`<div class="ds-item"><div class="ds-main" onclick="openScheduleModal('${s.id}')"><div class="ds-title" style="${s.done?'text-decoration:line-through;opacity:.6':''}">${esc(s.title)}</div><div class="ds-sub">${esc((s.date<dailyDate&&s.type==='todo'?'지난 할 일 · '+s.date:s.time||'할 일'))}</div></div>${s.type==='todo'?`<button class="rt-check todo-chk ${s.done?'done':''}" onclick="dailyTodo('${s.id}')">✓</button>`:''}</div>`;});
+ it.reviews.forEach(r=>acts+=line(r.title,r.category+(r.rating?' · ★ '+r.rating:''),`openReviewModal('${r.id}')`,'var(--review)'));
+ [...it.novel,...it.pubs].forEach(x=>acts+=line(x.t,x.sub,`openWorkDetail('${x.wid}')`,'var(--novel)'));
+ if(it.wlog)it.wlog.logs.forEach(l=>acts+=line((state.works.find(w=>w.id===l.workId)||{}).title||'웹소설 작업',(LOG_KINDS[l.kind]||'작업')+(l.chars?' · '+nf(l.chars)+'자':''),`editLog('${l.id}')`,'var(--novel)'));
+ if(acts)html+=`<div class="card daily-card"><div class="daily-heading"><b>일정 및 활동</b><button class="mini-act" onclick="openFilterSheet()">필터</button></div>${acts}</div>`;
+ if(!fixed.length&&!flex.length&&!novel&&!acts)html+='<div class="empty">이 날짜에 등록된 활동이 없어요</div>';
+ html+='<div style="text-align:right"><button class="mini-act" onclick="openFilterSheet()">일정·활동 표시 설정</button></div>';el.innerHTML=html;
+}
+
 render();
 </script>
 </body>
