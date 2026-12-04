@@ -568,6 +568,7 @@ function switchTab(t, fromPop){
   document.getElementById('page-routine-detail').classList.add('hidden');
   document.getElementById('fab').classList.toggle('hidden', t==='settings'||(t==='cal'&&dailyMode==='report'));
   render();
+  if(t==='cal' && leaving) fetchGcalMonth(true);
 }
 
 /* ================= 공휴일 (2025~2027 내장) ================= */
@@ -685,7 +686,7 @@ function dayItems(ds){
     if(f.novel) w.episodes.forEach(e=>{ if(e.date===ds) out.novel.push({wid:w.id, t:w.title+' '+e.ep+'화', sub:'회차 업로드'}); });
     if(f.todo) (w.pubs||[]).forEach(p=>{ if(p.date===ds) out.pubs.push({wid:w.id, t:w.title+' 출간', sub:'출간'+(p.label?' · '+p.label:'')}); }); // 출간일은 투두 필터 소속
   });
-  out.gcal = (f.sched&&f.gcal&&typeof gcalOn==='function') ? gcalOn(ds) : [];
+  out.gcal = (f.gcal&&typeof gcalOn==='function') ? gcalOn(ds) : [];
   out.wlog = null;
   if(f.novel){
     const logs=state.worklogs.filter(l=>l.date===ds);
@@ -731,7 +732,7 @@ function renderWeek(){
   for(let i=0;i<7;i++){
     const d=new Date(mon); d.setDate(mon.getDate()+i);
     const ds=fmt(d), it=dayItems(ds);
-    const _hf=state.filters, hk=(_hf.sched&&_hf.krHol!==false)?HOL_KR[ds]:null, hj=(_hf.sched&&_hf.jpHol)?HOL_JP[ds]:null;
+    const _hf=state.filters, hk=(_hf.krHol!==false)?HOL_KR[ds]:null, hj=(_hf.jpHol)?HOL_JP[ds]:null;
     let inner=`<div class="wk-hd"><span class="wd ${i===5?'sat':''} ${i===6||hk?'sun':''}">${DAY_LABEL[i]}</span><span class="dt">${d.getDate()}${d.getDate()===1?'일 ('+(d.getMonth()+1)+'월)':''}</span></div>`;
     if(hk||hj) inner+=`<div class="wk-hol">${[hk,hj].filter(Boolean).join(' · ')}</div>`;
     const evts=[
@@ -763,7 +764,7 @@ function renderCalendar(){
     if(i===35 && d.getMonth()!==view.m) break;
     const ds=fmt(d), other=d.getMonth()!==view.m;
     const it=dayItems(ds);
-    const _hf=state.filters, hk=(_hf.sched&&_hf.krHol!==false)?HOL_KR[ds]:null, hj=(_hf.sched&&_hf.jpHol)?HOL_JP[ds]:null;
+    const _hf=state.filters, hk=(_hf.krHol!==false)?HOL_KR[ds]:null, hj=(_hf.jpHol)?HOL_JP[ds]:null;
     let inner=`<div class="dnum">${d.getDate()}</div>`;
     if(hk) inner+=`<div class="hol">${hk}</div>`;
     if(hj) inner+=`<div class="hol jp">${hj}</div>`;
@@ -791,7 +792,7 @@ function openDaySheet(ds){
   const d=parse(ds), it=dayItems(ds), tds=todayStr();
   let html='';
   const _hf=state.filters;
-  const hols=[_hf.sched&&_hf.krHol!==false&&HOL_KR[ds]&&'🇰🇷 '+HOL_KR[ds], _hf.sched&&_hf.jpHol&&HOL_JP[ds]&&'🇯🇵 '+HOL_JP[ds]].filter(Boolean);
+  const hols=[_hf.krHol!==false&&HOL_KR[ds]&&'🇰🇷 '+HOL_KR[ds], _hf.jpHol&&HOL_JP[ds]&&'🇯🇵 '+HOL_JP[ds]].filter(Boolean);
   if(hols.length) html+=`<div style="font-size:12.5px;color:#C98A8A;font-weight:600;margin-bottom:10px">${hols.join(' · ')}</div>`;
   if(it.scheds.length||it.reviews.length||it.routines.length||it.novel.length||it.gcal.length||it.pubs.length||it.wlog){
     it.pubs.forEach(n=>{
@@ -2106,7 +2107,7 @@ function renderNovel(){
   }
   const wl=document.getElementById('work-list');
   if(!state.works.length){ wl.innerHTML='<div class="empty">아직 작품이 없어요.<br>첫 작품을 등록해보세요!</div>'; }
-  else wl.innerHTML=state.works.map((w,i)=>({w,i,pub:isPublished(w)})).sort((a,b)=>(a.pub===b.pub)?a.i-b.i:(a.pub?1:-1)).map(({w})=>{
+  else wl.innerHTML=state.works.map((w,i)=>({w,i,rank:({ongoing:0,prep:1,done:2,published:3})[workBadge(w)[0]]??4})).sort((a,b)=>a.rank-b.rank||b.i-a.i).map(({w})=>{
     const last=w.episodes.length?w.episodes.reduce((a,b)=>a.ep>b.ep?a:b):null;
     const nextPub=(w.pubs||[]).filter(p=>p.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date))[0];
     const chars=st.byWork[w.id]||0;
@@ -2791,13 +2792,13 @@ function onGToken(resp){
   gToken=resp.access_token; syncStatus.connected=true;
   localStorage.setItem('psm_syncOn','1');
   cacheToken(resp.access_token, resp.expires_in);
-  syncNow();
-  if(state.filters.gcal) fetchGcalMonth(true);
+  syncNow().then(()=>{if(state.filters.gcal)fetchGcalMonth(true);});
+  if(currentTab==='cal')renderDaily();
   if(currentTab==='settings') renderSettings();
 }
 function disconnectDrive(){
   if(gToken&&typeof google!=='undefined') try{ google.accounts.oauth2.revoke(gToken); }catch(e){}
-  gToken=null; syncStatus.connected=false;
+  gToken=null; syncStatus.connected=false; gcalCache={}; gcalErrors={};
   localStorage.removeItem('psm_syncOn');
   clearTokenCache();
   renderSettings();
@@ -2863,16 +2864,20 @@ function syncLabel(){
   return '마지막 동기화 '+ (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 }
 /* ----- 구글 캘린더 읽기 ----- */
-let gcalCache={};
+let gcalCache={}, gcalErrors={}, gcalPending=new Set();
+function gcalKey(){const d=currentTab==='cal'?parse(dailyDate):new Date(view.y,view.m,1);return d.getFullYear()+'-'+d.getMonth();}
+function retryGcal(){if(!gToken){connectDrive();return;}fetchGcalMonth(true);}
 function gcalOn(ds){
-  const ym=view.y+'-'+view.m;
-  return (gcalCache[ym]||[]).filter(x=>x.date===ds);
+  const ym=gcalKey();
+  return (gToken?gcalCache[ym]||[]:[]).filter(x=>x.date===ds);
 }
 async function fetchGcalMonth(force){
   if(!gToken||!state.filters.gcal) return;
-  const ym=view.y+'-'+view.m;
-  if(!force&&gcalCache[ym]) return;
-  const first=new Date(view.y,view.m,1);
+  const ym=gcalKey();
+  if(gcalPending.has(ym)||(!force&&gcalCache[ym]&&!gcalErrors[ym])) return;
+  gcalPending.add(ym); delete gcalErrors[ym];
+  const [yy,mm]=ym.split('-').map(Number);
+  const first=new Date(yy,mm,1);
   const gridStart=new Date(first); gridStart.setDate(1-monIdx(first));
   const gridEnd=new Date(gridStart); gridEnd.setDate(gridStart.getDate()+42);
   try{
@@ -2905,8 +2910,8 @@ async function fetchGcalMonth(force){
       }
     });
     gcalCache[ym]=items;
-    if(currentTab==='cal') renderCalView();
-  }catch(e){}
+  }catch(e){gcalErrors[ym]=e.message||'error';}
+  finally{gcalPending.delete(ym);if(currentTab==='cal'&&dailyMode==='today')renderDaily();}
 }
 /* 자동 연결: ① 캐시된 토큰이 유효하면 즉시 재사용 ② 만료면 첫 터치 시 무음 재발급 */
 if(typeof window!=='undefined'){
@@ -2915,8 +2920,7 @@ if(typeof window!=='undefined'){
     const tok=localStorage.getItem('psm_tok'), exp=+localStorage.getItem('psm_tokExp')||0;
     if(tok && Date.now()<exp){
       gToken=tok; syncStatus.connected=true;
-      syncNow();
-      if(state.filters.gcal) setTimeout(()=>fetchGcalMonth(true),300);
+      syncNow().then(()=>{if(state.filters.gcal)fetchGcalMonth(true);});
       if(currentTab==='settings') renderSettings();
     } else {
       armSilentAuth();
@@ -3020,7 +3024,7 @@ if('serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js').ca
 let dailyMode='today', dailyDate=todayStr(), dailyExpanded=false, dailyMonthOffset=0, dailyRoutineFilter='active';
 function dailySelect(ds){ dailyDate=ds; dailyExpanded=false; dailyMonthOffset=0; const d=parse(ds);view={y:d.getFullYear(),m:d.getMonth()};renderDaily();fetchGcalMonth(); }
 function dailyShift(n){dailySelect(addDays(dailyDate,n));}
-function dailySetMode(m){dailyMode=m;if(m==='today'){const d=parse(dailyDate);view={y:d.getFullYear(),m:d.getMonth()};fetchGcalMonth();}renderDaily();}
+function dailySetMode(m){dailyMode=m;if(m==='today'){const d=parse(dailyDate);view={y:d.getFullYear(),m:d.getMonth()};fetchGcalMonth(true);}renderDaily();}
 function dailyToggle(id){toggleCheck(id,dailyDate);renderDaily();}
 function dailyTodo(id){toggleTodo(id);}
 function openDailyAdd(){openSheet('새로 만들기', `<button class="btn ghost" onclick="openReviewModal(null,{date:dailyDate})">감상 기록</button><button class="btn ghost" ${dailyDate>todayStr()?'disabled':''} onclick="openLogModal(null,dailyDate)">웹소설 작업 기록</button><button class="btn ghost" onclick="openScheduleModal(null,dailyDate)">할 일 추가</button><button class="btn ghost" onclick="openRoutineModal()">새 루틴 만들기</button><button class="btn ghost" onclick="openDailyMakeup()">루틴 보충 기록</button>`);}
@@ -3045,12 +3049,13 @@ function renderDaily(){
  if(flex.length||novel){html+='<div class="card daily-card"><div class="daily-heading"><b>주간 목표</b><small>'+mon.slice(5)+' ~ '+sun.slice(5)+'</small></div>';flex.forEach(r=>{const c=Object.keys(r.checks).filter(x=>x>=mon&&x<=sun&&r.checks[x]&&x>=r.startDate&&x<=(r.endDate||'9999-12-31')).length;html+=dailyRow(r,c+'/'+r.recur.perWeek+'회');});if(novel){const c=new Set(state.worklogs.filter(l=>l.date>=mon&&l.date<=sun).map(l=>l.date)).size;html+=`<div class="daily-row"><span class="daily-icon" style="color:var(--novel)">✍</span><span class="daily-info"><b>웹소설 작업</b><small>${c}/${goal.perWeek}회 · 이번 달 ${nf(novelMonthStats(d.getFullYear(),d.getMonth()).total)}자</small></span><button class="mini-act" ${future?'disabled':''} onclick="openLogModal(null,dailyDate)">＋ 기록</button></div>`;}html+='</div>';}
  const it=dayItems(dailyDate); const overdue=dailyDate===t&&state.filters.todo&&!state.filters.exSchedTypes.includes('todo')?state.schedules.filter(s=>s.type==='todo'&&!s.done&&s.date<t&&!state.filters.exSchedTags.includes(s.tag)):[];
  let acts='';const line=(title,sub,action='',color='var(--sched)')=>`<div class="ds-item" ${action?'onclick="'+action+'"':''}><span class="ds-badge" style="background:${color}"></span><div class="ds-main"><div class="ds-title">${esc(title)}</div><div class="ds-sub">${esc(sub)}</div></div></div>`;
- if(state.filters.sched){if(state.filters.krHol!==false&&HOL_KR[dailyDate])acts+=line(HOL_KR[dailyDate],'한국 공휴일');if(state.filters.jpHol&&HOL_JP[dailyDate])acts+=line(HOL_JP[dailyDate],'일본 공휴일');}
+ {if(state.filters.krHol!==false&&HOL_KR[dailyDate])acts+=line(HOL_KR[dailyDate],'한국 공휴일');if(state.filters.jpHol&&HOL_JP[dailyDate])acts+=line(HOL_JP[dailyDate],'일본 공휴일');}
  it.gcal.forEach(g=>acts+=line(g.title,(g.time?g.time+' · ':'')+'Google Calendar'));
  [...it.scheds,...overdue].forEach(s=>{acts+=`<div class="ds-item"><div class="ds-main" onclick="openScheduleModal('${s.id}')"><div class="ds-title" style="${s.done?'text-decoration:line-through;opacity:.6':''}">${esc(s.title)}</div><div class="ds-sub">${esc((s.date<dailyDate&&s.type==='todo'?'지난 할 일 · '+s.date:s.time||'할 일'))}</div></div>${s.type==='todo'?`<button class="rt-check todo-chk ${s.done?'done':''}" onclick="dailyTodo('${s.id}')">✓</button>`:''}</div>`;});
  it.reviews.forEach(r=>acts+=line(r.title,r.category+(r.rating?' · ★ '+r.rating:''),`openReviewModal('${r.id}')`,'var(--review)'));
  [...it.novel,...it.pubs].forEach(x=>acts+=line(x.t,x.sub,`openWorkDetail('${x.wid}')`,'var(--novel)'));
  if(it.wlog)it.wlog.logs.forEach(l=>acts+=line((state.works.find(w=>w.id===l.workId)||{}).title||'웹소설 작업',(LOG_KINDS[l.kind]||'작업')+(l.chars?' · '+nf(l.chars)+'자':''),`editLog('${l.id}')`,'var(--novel)'));
+ if(state.filters.gcal){const key=gcalKey();let msg='';if(!gToken)msg='Google Calendar: \uacc4\uc815 \uc5f0\uacb0\uc774 \ud544\uc694\ud574\uc694.';else if(gcalErrors[key])msg='Google Calendar: \uc77c\uc815 \uc870\ud68c\uc5d0 \uc2e4\ud328\ud588\uc5b4\uc694.';if(msg)acts+=`<div class="ds-item"><div class="ds-main" style="font-size:12px;color:var(--sub)">${msg}</div><button class="mini-act" onclick="retryGcal()">${gToken?'\uc7ac\uc2dc\ub3c4':'\uc5f0\uacb0'}</button></div>`;}
  if(acts)html+=`<div class="card daily-card"><div class="daily-heading"><b>일정 및 활동</b><button class="mini-act" onclick="openFilterSheet()">필터</button></div>${acts}</div>`;
  if(!fixed.length&&!flex.length&&!novel&&!acts)html+='<div class="empty">이 날짜에 등록된 활동이 없어요</div>';
  html+='<div class="daily-filter-footer"><button class="mini-act" onclick="openFilterSheet()">일정·활동 표시 설정</button></div>';el.innerHTML=html;
