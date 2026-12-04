@@ -665,6 +665,7 @@ function openFilterSheet(){
   if(!state.routines.length) html+='<div class="empty" style="padding:8px 0">등록된 루틴이 없어요</div>';
   state.routines.forEach(r=>{ html+=`<label><input type="checkbox" ${!f.exRoutines.includes(r.id)?'checked':''} onchange="toggleEx('exRoutines','${r.id}')">${r.icon} ${esc(r.name)}</label>`; });
   html+='</div><div class="sec-title">Log 카테고리</div><div class="check-list">';
+  html+=`<label><input type="checkbox" ${f.review!==false?'checked':''} onchange="state.filters.review=this.checked;save();renderCalView()">Log 기록 표시</label>`;
   visibleCategories().forEach(c=>{ html+=`<label><input type="checkbox" ${!f.exCats.includes(c)?'checked':''} onchange="toggleEx('exCats','${esc(c)}')">${catLabel(c)}</label>`; });
   html+='</div>';
   openSheet('캘린더 상세 필터', html);
@@ -680,7 +681,7 @@ function dayItems(ds){
   const f=state.filters, out={scheds:[],routines:[],reviews:[],novel:[]};
   if(f.todo) out.scheds = state.schedules.filter(s=>!f.exSchedTypes.includes(s.type)&&!(s.tag&&f.exSchedTags.includes(s.tag))&&schedOccursOn(s,ds));
   if(f.routine) out.routines = state.routines.filter(r=>!f.exRoutines.includes(r.id)&&(routineGoalOn(r,ds)||r.checks[ds]||(r.recur.freq==='flex'&&ds>=r.startDate&&ds<=(r.endDate||'9999-12-31'))));
-  if(f.review) out.reviews = state.reviews.filter(rv=>rv.date&&!catHidden(rv.category)&&!f.exCats.includes(rv.category)&&reviewOn(rv,ds)); // 일자 미등록·비공개 후기는 캘린더에서 숨김
+  if(f.review!==false) out.reviews = state.reviews.filter(rv=>rv.date&&!catHidden(rv.category)&&!f.exCats.includes(rv.category)&&reviewOn(rv,ds)); // 일자 미등록·비공개 후기는 캘린더에서 숨김
   out.pubs=[];
   state.works.forEach(w=>{
     if(f.novel) w.episodes.forEach(e=>{ if(e.date===ds) out.novel.push({wid:w.id, t:w.title+' '+e.ep+'화', sub:'회차 업로드'}); });
@@ -1828,7 +1829,7 @@ function renderReviewModal(){
     ${d.id?`<button class="btn ghost" onclick="addNthView()">＋ 회차 추가 (같은 작품)</button><button class="btn del" onclick="deleteReview()">삭제</button>`:''}
   `);
 }
-/* ----- 정보 검색 (중계 서버: 알라딘·문화정보원·TMDB — 카테고리 구성에서 소스 선택) ----- */
+/* ----- 정보 검색 (중계 서버: Daum 책 검색·문화정보원·TMDB — 카테고리 구성에서 소스 선택) ----- */
 let searchItems=[], searchPage=1, searchQ='', searchPath='', searchHasMore=false;
 function deEnt(s){ return String(s||'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'"); }
 function infoPathFor(cat){
@@ -2549,7 +2550,7 @@ function renderCatConfigSheet(){
     <div class="sec-title" style="margin-top:0">정보 검색 소스</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       ${radio('search','tmdb','TMDB (영화·드라마·애니)')}
-      ${radio('search','book','알라딘 (도서)')}
+      ${radio('search','book','Daum 책 검색 (도서)')}
       ${radio('search','perf','문화정보원 (공연·전시)')}
       ${radio('search','none','사용 안 함')}
     </div>
@@ -3042,22 +3043,23 @@ function renderDaily(){
  const d=parse(dailyDate), t=todayStr(), mon=weekMonday(dailyDate), sun=addDays(mon,6), future=dailyDate>t;
  const md=new Date(d.getFullYear(),d.getMonth()+dailyMonthOffset,1), first=fmt(md), start=dailyExpanded?weekMonday(first):mon, n=dailyExpanded?Math.ceil((monIdx(md)+new Date(md.getFullYear(),md.getMonth()+1,0).getDate())/7)*7:7;
  let html=`<div class="daily-nav"><button class="mini-act" onclick="dailyExpanded=!dailyExpanded;dailyMonthOffset=0;renderDaily()">${monthLabel(dailyExpanded?md.getFullYear():d.getFullYear(),dailyExpanded?md.getMonth():d.getMonth())} ${dailyExpanded?'⌃':'⌄'}</button><button class="today-btn" onclick="dailySelect(todayStr())">오늘</button></div><div class="daily-nav"><button class="icon-btn" onclick="${dailyExpanded?'dailyMonthOffset--;renderDaily()':'dailyShift(-7)'}">‹</button><span style="color:var(--sub);font-size:12px">${dailyExpanded?'날짜 선택':mon.slice(5)+' ~ '+sun.slice(5)}</span><button class="icon-btn" onclick="${dailyExpanded?'dailyMonthOffset++;renderDaily()':'dailyShift(7)'}">›</button></div><div class="daily-grid">${DAY_LABEL.map(x=>`<small>${x}</small>`).join('')}${Array.from({length:n},(_,i)=>{const ds=addDays(start,i),dt=parse(ds),has=state.routines.some(r=>r.checks[ds])||state.reviews.some(r=>r.date===ds&&!catHidden(r.category))||state.worklogs.some(l=>l.date===ds);return `<button class="${ds===dailyDate?'selected':''} ${ds===t?'today':''} ${dailyExpanded&&dt.getMonth()!==md.getMonth()?'other':''}" onclick="dailySelect('${ds}')"><span class="daily-date-num">${dt.getDate()}</span><i class="${has?'has':''}"></i></button>`;}).join('')}</div><div class="daily-nav"><button class="icon-btn" onclick="dailyShift(-1)">‹</button><b>${d.getMonth()+1}월 ${d.getDate()}일 (${DAY_LABEL[monIdx(d)]})</b><button class="icon-btn" onclick="dailyShift(1)">›</button></div>`;
+ const it=dayItems(dailyDate); const overdue=dailyDate===t&&state.filters.todo&&!state.filters.exSchedTypes.includes('todo')?state.schedules.filter(s=>s.type==='todo'&&!s.done&&s.date<t&&!state.filters.exSchedTags.includes(s.tag)):[];
+ let acts='', records='';const line=(title,sub,action='',color='var(--sched)')=>`<div class="ds-item" ${action?'onclick="'+action+'"':''}><span class="ds-badge" style="background:${color}"></span><div class="ds-main"><div class="ds-title">${esc(title)}</div><div class="ds-sub">${esc(sub)}</div></div></div>`;
+ {if(state.filters.krHol!==false&&HOL_KR[dailyDate])acts+=line(HOL_KR[dailyDate],'한국 공휴일');if(state.filters.jpHol&&HOL_JP[dailyDate])acts+=line(HOL_JP[dailyDate],'일본 공휴일');}
+ it.gcal.forEach(g=>acts+=line(g.title,(g.time?g.time+' · ':'')+'Google Calendar'));
+ [...it.scheds,...overdue].forEach(s=>{acts+=`<div class="ds-item"><div class="ds-main" onclick="openScheduleModal('${s.id}')"><div class="ds-title" style="${s.done?'text-decoration:line-through;opacity:.6':''}">${esc(s.title)}</div><div class="ds-sub">${esc((s.date<dailyDate&&s.type==='todo'?'지난 할 일 · '+s.date:s.time||'할 일'))}</div></div>${s.type==='todo'?`<button class="rt-check todo-chk ${s.done?'done':''}" onclick="dailyTodo('${s.id}')">✓</button>`:''}</div>`;});
+ it.reviews.forEach(r=>records+=line(r.title,r.category+(r.rating?' · ★ '+r.rating:''),`openReviewModal('${r.id}')`,'var(--review)'));
+ [...it.novel,...it.pubs].forEach(x=>acts+=line(x.t,x.sub,`openWorkDetail('${x.wid}')`,'var(--novel)'));
+ if(it.wlog)it.wlog.logs.forEach(l=>records+=line((state.works.find(w=>w.id===l.workId)||{}).title||'웹소설 작업',(LOG_KINDS[l.kind]||'작업')+(l.chars?' · '+nf(l.chars)+'자':''),`editLog('${l.id}')`,'var(--novel)'));
+ if(state.filters.gcal){const key=gcalKey();let msg='';if(!gToken)msg='Google Calendar: \uacc4\uc815 \uc5f0\uacb0\uc774 \ud544\uc694\ud574\uc694.';else if(gcalErrors[key])msg='Google Calendar: \uc77c\uc815 \uc870\ud68c\uc5d0 \uc2e4\ud328\ud588\uc5b4\uc694.';if(msg)acts+=`<div class="ds-item"><div class="ds-main" style="font-size:12px;color:var(--sub)">${msg}</div><button class="mini-act" onclick="retryGcal()">${gToken?'\uc7ac\uc2dc\ub3c4':'\uc5f0\uacb0'}</button></div>`;}
+ if(acts)html+=`<div class="card daily-card"><div class="daily-heading"><b>일정</b></div>${acts}</div>`;
  const active=state.routines.filter(r=>r.startDate<=dailyDate&&dailyDate<=(r.endDate||'9999-12-31'));
  const fixed=active.filter(r=>r.recur.freq!=='flex'&&(routineGoalOn(r,dailyDate)||r.checks[dailyDate]));const goals=fixed.filter(r=>routineGoalOn(r,dailyDate)),done=goals.filter(r=>r.checks[dailyDate]).length;
  if(fixed.length)html+=`<div class="card daily-card"><div class="daily-heading"><b>일일 루틴</b><strong>${done}/${goals.length}</strong></div>${goals.length?`<div class="bar"><i style="width:${done/goals.length*100}%;background:var(--routine)"></i></div>`:''}${fixed.map(r=>dailyRow(r,routineGoalOn(r,dailyDate)?'':'보충 기록')).join('')}</div>`;
  const flex=active.filter(r=>r.recur.freq==='flex'); const goal=goalFor(d.getFullYear(),d.getMonth()); const novel=goal.perWeek>0&&(state.works.length||state.worklogs.length);
  if(flex.length||novel){html+='<div class="card daily-card"><div class="daily-heading"><b>주간 목표</b><small>'+mon.slice(5)+' ~ '+sun.slice(5)+'</small></div>';flex.forEach(r=>{const c=Object.keys(r.checks).filter(x=>x>=mon&&x<=sun&&r.checks[x]&&x>=r.startDate&&x<=(r.endDate||'9999-12-31')).length;html+=dailyRow(r,c+'/'+r.recur.perWeek+'회');});if(novel){const c=new Set(state.worklogs.filter(l=>l.date>=mon&&l.date<=sun).map(l=>l.date)).size;html+=`<div class="daily-row"><span class="daily-icon" style="color:var(--novel)">✍</span><span class="daily-info"><b>웹소설 작업</b><small>${c}/${goal.perWeek}회 · 이번 달 ${nf(novelMonthStats(d.getFullYear(),d.getMonth()).total)}자</small></span><button class="mini-act" ${future?'disabled':''} onclick="openLogModal(null,dailyDate)">＋ 기록</button></div>`;}html+='</div>';}
- const it=dayItems(dailyDate); const overdue=dailyDate===t&&state.filters.todo&&!state.filters.exSchedTypes.includes('todo')?state.schedules.filter(s=>s.type==='todo'&&!s.done&&s.date<t&&!state.filters.exSchedTags.includes(s.tag)):[];
- let acts='';const line=(title,sub,action='',color='var(--sched)')=>`<div class="ds-item" ${action?'onclick="'+action+'"':''}><span class="ds-badge" style="background:${color}"></span><div class="ds-main"><div class="ds-title">${esc(title)}</div><div class="ds-sub">${esc(sub)}</div></div></div>`;
- {if(state.filters.krHol!==false&&HOL_KR[dailyDate])acts+=line(HOL_KR[dailyDate],'한국 공휴일');if(state.filters.jpHol&&HOL_JP[dailyDate])acts+=line(HOL_JP[dailyDate],'일본 공휴일');}
- it.gcal.forEach(g=>acts+=line(g.title,(g.time?g.time+' · ':'')+'Google Calendar'));
- [...it.scheds,...overdue].forEach(s=>{acts+=`<div class="ds-item"><div class="ds-main" onclick="openScheduleModal('${s.id}')"><div class="ds-title" style="${s.done?'text-decoration:line-through;opacity:.6':''}">${esc(s.title)}</div><div class="ds-sub">${esc((s.date<dailyDate&&s.type==='todo'?'지난 할 일 · '+s.date:s.time||'할 일'))}</div></div>${s.type==='todo'?`<button class="rt-check todo-chk ${s.done?'done':''}" onclick="dailyTodo('${s.id}')">✓</button>`:''}</div>`;});
- it.reviews.forEach(r=>acts+=line(r.title,r.category+(r.rating?' · ★ '+r.rating:''),`openReviewModal('${r.id}')`,'var(--review)'));
- [...it.novel,...it.pubs].forEach(x=>acts+=line(x.t,x.sub,`openWorkDetail('${x.wid}')`,'var(--novel)'));
- if(it.wlog)it.wlog.logs.forEach(l=>acts+=line((state.works.find(w=>w.id===l.workId)||{}).title||'웹소설 작업',(LOG_KINDS[l.kind]||'작업')+(l.chars?' · '+nf(l.chars)+'자':''),`editLog('${l.id}')`,'var(--novel)'));
- if(state.filters.gcal){const key=gcalKey();let msg='';if(!gToken)msg='Google Calendar: \uacc4\uc815 \uc5f0\uacb0\uc774 \ud544\uc694\ud574\uc694.';else if(gcalErrors[key])msg='Google Calendar: \uc77c\uc815 \uc870\ud68c\uc5d0 \uc2e4\ud328\ud588\uc5b4\uc694.';if(msg)acts+=`<div class="ds-item"><div class="ds-main" style="font-size:12px;color:var(--sub)">${msg}</div><button class="mini-act" onclick="retryGcal()">${gToken?'\uc7ac\uc2dc\ub3c4':'\uc5f0\uacb0'}</button></div>`;}
- if(acts)html+=`<div class="card daily-card"><div class="daily-heading"><b>일정 및 활동</b><button class="mini-act" onclick="openFilterSheet()">필터</button></div>${acts}</div>`;
- if(!fixed.length&&!flex.length&&!novel&&!acts)html+='<div class="empty">이 날짜에 등록된 활동이 없어요</div>';
+ if(records)html+=`<div class="card daily-card"><div class="daily-heading"><b>활동 기록</b></div>${records}</div>`;
+ if(!fixed.length&&!flex.length&&!novel&&!acts&&!records)html+='<div class="empty">이 날짜에 등록된 활동이 없어요</div>';
  html+='<div class="daily-filter-footer"><button class="mini-act" onclick="openFilterSheet()">일정·활동 표시 설정</button></div>';el.innerHTML=html;
 }
 
