@@ -1735,19 +1735,35 @@ function placeUI(d){
   if(cfg.seat) html+=`<div class="frow"><label>좌석 (선택)</label><input placeholder="예: 1층 B열 7번" value="${esc(d.seat||'')}" oninput="rvDraft.seat=this.value"></div>`;
   return html;
 }
+let posterSearch={q:'',page:1,items:[],more:false,selected:-1,busy:false,error:''}, posterRequest=0;
 function searchPoster(){
-  if(!rvDraft.title.trim()) return alert('제목을 먼저 입력하면 검색이 정확해져요');
-  const q=encodeURIComponent(rvDraft.title.trim()+' 포스터');
-  if(/Android/i.test((typeof navigator!=='undefined'&&navigator.userAgent)||'')){
-    // 외부 브라우저(기본 브라우저 앱)로 열기
-    location.href='intent://search.naver.com/search.naver?where=image&query='+q+'#Intent;scheme=https;action=android.intent.action.VIEW;end';
-  } else {
-    const a=document.createElement('a');
-    a.href='https://search.naver.com/search.naver?where=image&query='+q;
-    a.target='_blank'; a.rel='noopener';
-    document.body.appendChild(a); a.click(); a.remove();
-  }
+  const suffix={'영화':'영화 포스터','연뮤':'뮤지컬 포스터','콘서트':'공연 포스터','책':'책 표지','전시':'전시 포스터','애니메이션':'애니메이션 포스터','게임':'게임 커버 이미지','경기':''};
+  posterSearch={q:[rvDraft.title.trim(),suffix[rvDraft.category]??'포스터'].filter(Boolean).join(' '),page:1,items:[],more:false,selected:-1,busy:false,error:''};
+  runPosterSearch(false);
 }
+function closePosterSearch(){posterRequest++;renderReviewModal();}
+function posterUrl(v){try{const u=new URL(v);return u.protocol==='https:'||u.protocol==='http:'?u.href:'';}catch(e){return '';}}
+function renderPosterSearch(){
+  const d=posterSearch;
+  openSheet('이미지 검색', `<div class="frow" style="display:flex;gap:8px"><input id="poster-query" value="${esc(d.q)}" placeholder="검색어" oninput="posterSearch.q=this.value" onkeydown="if(event.key==='Enter')runPosterSearch(false)"><button class="mini-act" onclick="runPosterSearch(false)">검색</button></div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${d.items.map((x,i)=>`<div style="min-width:0"><button aria-label="이미지 ${i+1} 선택" onclick="posterSearch.selected=${i};renderPosterSearch()" style="width:100%;aspect-ratio:2/3;border:2px solid ${d.selected===i?'var(--accent)':'var(--line)'};border-radius:9px;overflow:hidden;background:var(--chip)"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(posterUrl(x.thumbnail)||posterUrl(x.img))}" style="width:100%;height:100%;object-fit:contain" onerror="this.style.visibility='hidden'"></button>${posterUrl(x.source)?`<a href="${esc(posterUrl(x.source))}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--sub)">출처</a>`:''}</div>`).join('')}</div>
+  ${d.busy?'<div class="empty">검색 중…</div>':d.error?`<div class="empty">${esc(d.error)}</div><button class="btn ghost" onclick="runPosterSearch(false)">재시도</button>`:!d.items.length?'<div class="empty">검색 결과가 없어요</div>':''}
+  ${d.more&&!d.busy?'<button class="btn ghost" onclick="runPosterSearch(true)">더 보기</button>':''}
+  <button class="btn" ${d.selected<0?'disabled style="opacity:.4"':''} onclick="applyPosterSearch()">선택한 이미지 적용</button><button class="btn ghost" onclick="closePosterSearch()">취소</button>`, 'closePosterSearch()');
+}
+async function runPosterSearch(append){
+  const d=posterSearch, q=d.q.trim(); if(!q)return alert('검색어를 입력해주세요');
+  if(append&&d.busy)return;
+  if(append&&q!==d.lastQuery)append=false;
+  const page=append?d.page+1:1, token=++posterRequest;
+  if(!append){d.items=[];d.selected=-1;d.more=false;}
+  d.busy=true;d.error='';renderPosterSearch();
+  try{const r=await fetch(API_PROXY+'/image?q='+encodeURIComponent(q)+'&p='+page);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(token!==posterRequest||!document.getElementById('poster-query'))return;
+  d.items=d.items.concat((j.items||[]).filter(x=>posterUrl(x.img)));d.page=page;d.lastQuery=q;d.more=!!j.hasMore;
+  }catch(e){if(token!==posterRequest)return;d.error='이미지 검색에 실패했어요. ('+e.message+')';}
+  if(token===posterRequest&&document.getElementById('poster-query')){d.busy=false;renderPosterSearch();}
+}
+function applyPosterSearch(){const x=posterSearch.items[posterSearch.selected];if(!x)return;rvDraft.img=posterUrl(x.img);closePosterSearch();}
 function normalizeImgUrl(u){
   u=(u||'').trim();
   try{
@@ -1809,7 +1825,7 @@ function renderReviewModal(){
         <div class="poster">${d.img?`<img src="${esc(d.img)}" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='표시불가'">`:'＋'}</div>
         <div style="flex:1">
           <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
-            <button class="mini-act" onclick="searchPoster()">웹에서 검색</button>
+            <button class="mini-act" onclick="searchPoster()">이미지 검색</button>
             <button class="mini-act" onclick="document.getElementById('rv-img-file').click()">갤러리</button>
             ${d.img?`<button class="mini-act" style="color:var(--danger);background:#2E2222" onclick="rvDraft.img='';renderReviewModal()">삭제</button>`:''}
           </div>
