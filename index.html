@@ -1974,6 +1974,7 @@ const WORK_STATUS={prep:'준비중',ongoing:'연재중',done:'완결',published:
 function earliestPub(w){ return (w.pubs||[]).map(p=>p.date).filter(Boolean).sort()[0]||null; }
 function isPublished(w){ const p=earliestPub(w); return p&&p<=todayStr(); }
 function workBadge(w){ return isPublished(w)?['published',WORK_STATUS.published]:[w.status,WORK_STATUS[w.status]]; }
+function sortedWorks(){ return state.works.map((w,i)=>({w,i,rank:({ongoing:0,prep:1,done:2,published:3})[workBadge(w)[0]]??4})).sort((a,b)=>a.rank-b.rank||b.i-a.i).map(x=>x.w); }
 function nf(n){ return (n||0).toLocaleString('ko-KR'); }
 const LOG_KINDS={write:'집필',synop:'시놉시스',plot:'플롯정리',edit:'교정',etc:'기타'};
 function novelChecks(){
@@ -2124,7 +2125,7 @@ function renderNovel(){
   }
   const wl=document.getElementById('work-list');
   if(!state.works.length){ wl.innerHTML='<div class="empty">아직 작품이 없어요.<br>첫 작품을 등록해보세요!</div>'; }
-  else wl.innerHTML=state.works.map((w,i)=>({w,i,rank:({ongoing:0,prep:1,done:2,published:3})[workBadge(w)[0]]??4})).sort((a,b)=>a.rank-b.rank||b.i-a.i).map(({w})=>{
+  else wl.innerHTML=sortedWorks().map(w=>{
     const last=w.episodes.length?w.episodes.reduce((a,b)=>a.ep>b.ep?a:b):null;
     const nextPub=(w.pubs||[]).filter(p=>p.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date))[0];
     const chars=st.byWork[w.id]||0;
@@ -2355,7 +2356,7 @@ let logDraft=null;
 function fmtK(n){ return n>=1000 ? (Math.round(n/100)/10)+'k' : ''+n; }
 function openLogModal(wid, date){
   if(!state.works.length){ alert('먼저 작품을 등록해주세요'); openWorkModal(); return; }
-  logDraft={id:null, date:date||todayStr(), workId:wid||state.works[0].id, chars:'', kind:'write'};
+  logDraft={id:null, date:date||todayStr(), workId:wid||'', chars:'', kind:'write'};
   renderLogModal();
 }
 function openDayLogs(ds){
@@ -2384,7 +2385,8 @@ function renderLogModal(){
   openSheet(d.id?'작업 기록 수정':'작업 기록', `
     <div class="frow"><label>날짜</label><input type="date" value="${d.date}" max="${todayStr()}" onchange="logDraft.date=this.value"></div>
     <div class="frow"><label>작품</label><select onchange="logDraft.workId=this.value">
-      ${state.works.map(w=>`<option value="${w.id}" ${d.workId===w.id?'selected':''}>${esc(w.title)}</option>`).join('')}</select></div>
+      <option value="" disabled ${!state.works.some(w=>w.id===d.workId)?'selected':''}>작품을 선택해주세요</option>
+      ${sortedWorks().map(w=>`<option value="${w.id}" ${d.workId===w.id?'selected':''}>${esc(w.title)}</option>`).join('')}</select></div>
     <div class="frow"><label>작업 유형</label><div class="seg">${kseg('write')}${kseg('synop')}${kseg('plot')}${kseg('edit')}${kseg('etc')}</div></div>
     <div class="frow"><label>글자수 ${isWrite?'*':'(선택)'}</label><input type="number" min="0" inputmode="numeric" placeholder="${isWrite?'예: 5000':'없으면 비워두세요'}" value="${d.chars}" oninput="logDraft.chars=this.value"></div>
     <button class="btn" onclick="saveLog()">저장</button>
@@ -2393,7 +2395,7 @@ function renderLogModal(){
 }
 function saveLog(){
   const d=logDraft, kind=d.kind||'write';
-  if(!d.date||!d.workId) return alert('날짜와 작품을 선택해주세요');
+  if(!d.date||!state.works.some(w=>w.id===d.workId)) return alert('날짜와 작품을 선택해주세요');
   let chars=parseInt(d.chars,10); if(isNaN(chars)||chars<0) chars=0;
   if(kind==='write'&&chars<=0) return alert('집필 기록은 글자수를 입력해주세요');
   if(d.date>todayStr()) return alert('미래 날짜는 기록할 수 없어요');
@@ -3018,6 +3020,27 @@ if(typeof window!=='undefined'){
   window.addEventListener('DOMContentLoaded',()=>{
     if(!document.querySelector) return;
     attachSwipe('cal-wrap', n=>calNav(n));
+    const daily=document.getElementById('daily-body');
+    if(daily){
+      let touch=null;
+      const allowed=()=>currentTab==='cal'&&dailyMode==='today'&&!detailRoutineId&&!document.getElementById('modal-root').children.length;
+      daily.addEventListener('touchstart',e=>{
+        touch=null;
+        if(!allowed()||e.touches.length!==1||e.target.closest('input,select,textarea'))return;
+        const t=e.touches[0];touch={id:t.identifier,x:t.clientX,y:t.clientY};
+      },{passive:true});
+      daily.addEventListener('touchcancel',()=>{touch=null;},{passive:true});
+      daily.addEventListener('touchmove',e=>{if(e.touches.length!==1)touch=null;},{passive:true});
+      daily.addEventListener('touchend',e=>{
+        const start=touch;touch=null;if(!start||!allowed())return;
+        const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);if(!t)return;
+        const dx=t.clientX-start.x,dy=t.clientY-start.y;
+        if(Math.abs(dx)>60&&Math.abs(dy)<45&&Math.abs(dx)>2*Math.abs(dy)){
+          if(e.cancelable)e.preventDefault();
+          dailyShift(dx<0?1:-1);
+        }
+      },{passive:false});
+    }
     attachSwipe('routine-list', n=>moveMonth(n), ()=>currentTab==='routine');
     attachSwipe('page-novel', n=>moveMonth(n), ()=>currentTab==='novel');
     attachSwipe('review-list', n=>moveMonth(n), ()=>currentTab==='review'&&state.ui.rvView==='cal');
